@@ -1,0 +1,188 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Guild {
+  id        String   @id
+  joinedAt  DateTime @default(now())
+  leftAt    DateTime?
+
+  settings       GuildSettings?
+  verificationSessions VerificationSession[]
+  passports           Passport[]
+  verificationLogs    VerificationLog[]
+  apiKeys             ApiKey[]
+  webhookConfigs      WebhookConfig[]
+  premiumStatus       PremiumStatus?
+  auditLogs           AuditLog[]
+}
+
+model GuildSettings {
+  guildId                 String   @id
+  verificationEnabled     Boolean  @default(false)
+  verificationMethod      String   @default("button")
+  verifiedRoleId          String?
+  unverifiedRoleId        String?
+  logChannelId            String?
+  verificationChannelId   String?
+  timeoutMinutes          Int      @default(10)
+  autoKick                Boolean  @default(false)
+  customSuccessMessage    String?
+  customFailureMessage    String?
+  requireValidPassport    Boolean  @default(false)
+  maxPassportAgeDays      Int?
+  trustCrossServerPassports Boolean  @default(false)
+  captchaEnabled          Boolean  @default(true)
+  captchaDifficulty       String   @default("medium")
+  multiStepChain          String?
+  updatedAt               DateTime @updatedAt
+
+  guild Guild @relation(fields: [guildId], references: [id])
+}
+
+model VerificationSession {
+  id         String   @id @default(cuid())
+  userId     String
+  guildId    String
+  method     String
+  status     String   @default("pending")
+  attempts   Int      @default(0)
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  expiresAt  DateTime
+
+  guild Guild @relation(fields: [guildId], references: [id])
+
+  @@index([userId, guildId])
+  @@index([guildId])
+}
+
+model Passport {
+  verificationId            String   @id
+  userId                    String
+  guildId                   String
+  status                    String   @default("active")
+  method                    String
+  verifiedAt                DateTime @default(now())
+  accountAgeAtVerification  Int?
+  riskLevel                 String   @default("low")
+  consentToShare            Boolean  @default(false)
+  revokedAt                 DateTime?
+  revokeReason              String?
+  expiresAt                 DateTime?
+  metadata                  Json?
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+
+  guild Guild @relation(fields: [guildId], references: [id])
+
+  @@index([userId])
+  @@index([userId, guildId])
+  @@index([guildId])
+  @@index([verificationId])
+}
+
+model VerificationLog {
+  id              String   @id @default(cuid())
+  guildId         String
+  userId          String
+  type            String
+  method          String?
+  status          String
+  riskLevel       String?
+  verificationId  String?
+  details         Json?
+  ipAddress       String?
+  userAgent       String?
+  createdAt       DateTime @default(now())
+
+  guild Guild @relation(fields: [guildId], references: [id])
+
+  @@index([guildId])
+  @@index([userId])
+  @@index([guildId, createdAt])
+}
+
+model ApiKey {
+  id          String   @id @default(cuid())
+  guildId     String
+  name        String
+  keyHash     String
+  scopes      String   @default("[]")
+  ipRestrictions String?
+  rateLimit   Int      @default(60)
+  createdBy   String
+  lastUsedAt  DateTime?
+  expiresAt   DateTime?
+  revoked     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  guild Guild @relation(fields: [guildId], references: [id])
+
+  @@index([guildId])
+  @@index([keyHash])
+}
+
+model WebhookConfig {
+  id          String   @id @default(cuid())
+  guildId     String
+  url         String
+  events      String   @default("[]")
+  secret      String?
+  enabled     Boolean  @default(true)
+  retryCount  Int      @default(3)
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  guild Guild @relation(fields: [guildId], references: [id])
+
+  @@index([guildId])
+}
+
+model DashboardUser {
+  id            String   @id
+  discordTag    String?
+  avatar        String?
+  email         String?
+  accessToken   String?
+  refreshToken  String?
+  premium       Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model PremiumStatus {
+  id          String   @id @default(cuid())
+  guildId     String   @unique
+  tier        String   @default("free")
+  features    String   @default("[]")
+  expiresAt   DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  guild Guild @relation(fields: [guildId], references: [id])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  guildId   String
+  userId    String?
+  action    String
+  target    String?
+  details   Json?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  guild Guild @relation(fields: [guildId], references: [id])
+
+  @@index([guildId])
+  @@index([guildId, createdAt])
+}
