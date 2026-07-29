@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Shield, ArrowLeft } from 'lucide-react';
+import { Shield, ArrowLeft, LayoutDashboard } from 'lucide-react';
 
 export default function NotFoundPage() {
   return (
@@ -8,65 +8,66 @@ export default function NotFoundPage() {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      padding: 20,
-      background: '#05070a'
+      padding: 24,
+      background: '#0A0E0B'
     }}>
-      <div style={{
-        maxWidth: 420,
+      <div className="neo-card" style={{
+        maxWidth: 500,
         width: '100%',
-        padding: '48px 36px',
+        padding: '52px 40px',
         textAlign: 'center',
-        background: 'rgba(255, 255, 255, 0.03)',
-        backdropFilter: 'blur(24px)',
-        WebkitBackdropFilter: 'blur(24px)',
-        border: '1px solid rgba(255, 255, 255, 0.08)',
-        borderRadius: 16,
-        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.4)'
+        background: '#121F16',
+        borderColor: '#A3E635',
+        boxShadow: '6px 6px 0px #000000'
       }}>
-        <div style={{ marginBottom: 20 }}>
-          <Shield size={48} style={{ color: 'rgba(255, 255, 255, 0.15)' }} />
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 20 }}>
+          <div style={{
+            width: 64, height: 64, borderRadius: '50%',
+            background: '#A3E635', border: '2px solid #0A0E0B',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            boxShadow: '3px 3px 0px #000000'
+          }}>
+            <Shield size={32} style={{ color: '#0A0E0B' }} />
+          </div>
         </div>
 
-        <h1 style={{
-          fontSize: 64,
-          fontWeight: 700,
-          margin: '0 0 4px',
-          background: 'linear-gradient(135deg, rgba(255,255,255,0.3), rgba(255,255,255,0.1))',
-          WebkitBackgroundClip: 'text',
-          WebkitTextFillColor: 'transparent',
-          backgroundClip: 'text'
+        <div className="neo-badge" style={{ marginBottom: 16 }}>
+          404 &middot; ROUTE NOT FOUND
+        </div>
+
+        <h1 className="serif-heading" style={{
+          fontSize: 36,
+          fontWeight: 800,
+          margin: '0 0 12px',
+          color: '#F4F8F5'
         }}>
-          404
+          Gateway Route Missing
         </h1>
 
         <p style={{
-          color: 'rgba(255, 255, 255, 0.4)',
+          color: '#94A89A',
           fontSize: 15,
-          margin: '0 0 32px',
+          margin: '0 0 36px',
           lineHeight: 1.6
         }}>
-          This page does not exist or has been moved.
+          The server console, verification portal, or endpoint route you requested does not exist or has been relocated.
         </p>
 
-        <Link href="/" style={{ textDecoration: 'none' }}>
-          <button style={{
-            background: '#00c853',
-            color: '#000',
-            fontWeight: 600,
-            padding: '10px 24px',
-            borderRadius: 8,
-            border: 'none',
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 8,
-            fontSize: 14,
-            transition: 'all 0.2s'
-          }}>
-            <ArrowLeft size={16} />
-            Go Home
-          </button>
-        </Link>
+        <div style={{ display: 'flex', gap: 14, justifyContent: 'center', flexWrap: 'wrap' }}>
+          <Link href="/servers" style={{ textDecoration: 'none' }}>
+            <button className="neo-btn-lime" style={{ padding: '12px 24px', fontSize: 14 }}>
+              <LayoutDashboard size={16} />
+              Server Consoles
+            </button>
+          </Link>
+
+          <Link href="/" style={{ textDecoration: 'none' }}>
+            <button className="neo-btn-ghost" style={{ padding: '12px 24px', fontSize: 14 }}>
+              <ArrowLeft size={16} />
+              Home Page
+            </button>
+          </Link>
+        </div>
       </div>
     </div>
   );

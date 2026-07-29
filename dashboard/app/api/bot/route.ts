@@ -6,7 +6,7 @@ export async function GET() {
   try {
     const res = await fetch(`${API_BASE}/bot`);
     const data = await res.json();
-    return NextResponse.json(data, { status: res.ok ? 200 : 500 });
+    return NextResponse.json(data, { status: res.status });
   } catch {
     return NextResponse.json({ success: false, error: 'Failed to connect to bot API' }, { status: 500 });
   }

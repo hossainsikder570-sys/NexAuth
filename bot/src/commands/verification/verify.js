@@ -1,6 +1,16 @@
 const { container, section, textDisplay, replyPayload } = require('../../components/v2');
 const config = require('../../config');
 const verificationService = require('../../services/verificationService');
+const prisma = require('../../database/client');
+
+// Whitelisted verification method map to prevent dynamic path injection
+const allowedMethods = {
+  button: require('./methods/button'),
+  captchaText: require('./methods/captchaText'),
+  math: require('./methods/math'),
+  word: require('./methods/word'),
+  multiStep: require('./methods/multiStep')
+};
 
 module.exports = {
   name: 'verify',
@@ -28,11 +38,11 @@ module.exports = {
       ]));
     }
 
-    const method = getMethod(settings.verificationMethod);
+    const method = allowedMethods[settings.verificationMethod] || allowedMethods.button;
     if (!method) {
       return ctx.reply(replyPayload([
         container([
-          section([textDisplay('## Not Configured\nNo verification method is configured.')])
+          section([textDisplay('## Not Configured\nNo valid verification method is configured.')])
         ], config.colors.warning)
       ]));
     }
@@ -52,19 +62,5 @@ module.exports = {
 };
 
 async function getSettings(guildId) {
-  const { PrismaClient } = require('@prisma/client');
-  const prisma = new PrismaClient();
-  try {
-    return await prisma.guildSettings.findUnique({ where: { guildId } });
-  } finally {
-    await prisma.$disconnect();
-  }
-}
-
-function getMethod(methodKey) {
-  try {
-    return require(`./methods/${methodKey}`);
-  } catch {
-    return null;
-  }
+  return await prisma.guildSettings.findUnique({ where: { guildId } });
 }

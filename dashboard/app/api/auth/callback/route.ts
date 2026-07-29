@@ -1,12 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 
+function sanitizeError(err: string | null): string {
+  if (!err) return 'no_code';
+  return encodeURIComponent(err.replace(/[^a-zA-Z0-9_-]/g, ''));
+}
+
 export async function GET(request: NextRequest) {
   const code = request.nextUrl.searchParams.get('code');
-  const error = request.nextUrl.searchParams.get('error');
+  const errorRaw = request.nextUrl.searchParams.get('error');
+  const safeError = sanitizeError(errorRaw);
 
-  if (error || !code) {
+  if (errorRaw || !code) {
     return new Response(
-      `<html><body><script>localStorage.removeItem('nexauth_token');window.location.href='/login?error=${error || 'no_code'}';</script></body></html>`,
+      `<html><body><script>localStorage.removeItem('nexauth_token');window.location.href='/login?error=${safeError}';</script></body></html>`,
       { headers: { 'Content-Type': 'text/html' } }
     );
   }
@@ -31,7 +37,7 @@ export async function GET(request: NextRequest) {
       redirect_uri: redirectUri!,
     });
 
-    const tokenResponse = await fetch('https://discord.com/api/oauth2/token', {
+    const tokenResponse = await fetch('https://discord.com/api/v10/oauth2/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body,
@@ -46,8 +52,10 @@ export async function GET(request: NextRequest) {
       );
     }
 
+    const safeToken = encodeURIComponent(tokenData.access_token);
+
     return new Response(
-      `<html><body><script>localStorage.setItem('nexauth_token','${tokenData.access_token}');window.location.href='/servers';</script></body></html>`,
+      `<html><body><script>localStorage.setItem('nexauth_token','${safeToken}');window.location.href='/servers';</script></body></html>`,
       { headers: { 'Content-Type': 'text/html' } }
     );
   } catch {

@@ -2,10 +2,9 @@ const crypto = require('crypto');
 const axios = require('axios');
 const logger = require('../utils/logger');
 const config = require('../config');
+const prisma = require('../database/client');
 
 async function dispatch(guildId, event, payload) {
-  const { PrismaClient } = require('@prisma/client');
-  const prisma = new PrismaClient();
   try {
     const webhooks = await prisma.webhookConfig.findMany({
       where: { guildId, enabled: true, events: { contains: event } }
@@ -16,8 +15,6 @@ async function dispatch(guildId, event, payload) {
     }
   } catch (error) {
     logger.error('WEBHOOK', `Failed to dispatch webhooks for ${event} in guild ${guildId}`, error);
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
@@ -28,8 +25,10 @@ async function sendWithRetry(webhook, event, payload, attempt = 0) {
     data: payload
   });
 
+  const secretKey = webhook.secret || crypto.randomBytes(32).toString('hex');
+
   const signature = crypto
-    .createHmac('sha256', webhook.secret || 'nexauth-default-secret')
+    .createHmac('sha256', secretKey)
     .update(body)
     .digest('hex');
 
@@ -50,7 +49,7 @@ async function sendWithRetry(webhook, event, payload, attempt = 0) {
   } catch (error) {
     logger.warn('WEBHOOK', `Delivery failed for ${event} to ${webhook.url} (attempt ${attempt + 1})`, error);
 
-    if (attempt < webhook.retryCount - 1) {
+    if (attempt < (webhook.retryCount || 3) - 1) {
       const delay = Math.pow(2, attempt) * 1000;
       await new Promise(r => setTimeout(r, delay));
       return sendWithRetry(webhook, event, payload, attempt + 1);

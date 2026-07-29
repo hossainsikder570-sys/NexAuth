@@ -5,6 +5,7 @@ const passportService = require('./passportService');
 const riskService = require('./riskService');
 const webhookDispatcher = require('./webhookDispatcher');
 const auditService = require('../utils/auditService');
+const prisma = require('../database/client');
 
 async function startVerification(guild, member, method, metadata) {
   const settings = await getGuildSettings(guild.id);
@@ -145,51 +146,27 @@ async function failVerification(session, member, reason) {
 }
 
 async function getGuildSettings(guildId) {
-  const { PrismaClient } = require('@prisma/client');
-  const prisma = new PrismaClient();
-  try {
-    return await prisma.guildSettings.findUnique({ where: { guildId } });
-  } finally {
-    await prisma.$disconnect();
-  }
+  return await prisma.guildSettings.findUnique({ where: { guildId } });
 }
 
 async function createSession(data) {
-  const { PrismaClient } = require('@prisma/client');
-  const prisma = new PrismaClient();
-  try {
-    return await prisma.verificationSession.create({
-      data: {
-        ...data,
-        expiresAt: new Date(Date.now() + config.verification.defaultTimeoutMinutes * 60 * 1000)
-      }
-    });
-  } finally {
-    await prisma.$disconnect();
-  }
+  return await prisma.verificationSession.create({
+    data: {
+      ...data,
+      expiresAt: new Date(Date.now() + config.verification.defaultTimeoutMinutes * 60 * 1000)
+    }
+  });
 }
 
 async function updateSessionStatus(sessionId, status) {
-  const { PrismaClient } = require('@prisma/client');
-  const prisma = new PrismaClient();
-  try {
-    return await prisma.verificationSession.update({
-      where: { id: sessionId },
-      data: { status }
-    });
-  } finally {
-    await prisma.$disconnect();
-  }
+  return await prisma.verificationSession.update({
+    where: { id: sessionId },
+    data: { status }
+  });
 }
 
 async function logVerification(data) {
-  const { PrismaClient } = require('@prisma/client');
-  const prisma = new PrismaClient();
-  try {
-    return await prisma.verificationLog.create({ data });
-  } finally {
-    await prisma.$disconnect();
-  }
+  return await prisma.verificationLog.create({ data });
 }
 
 module.exports = { startVerification, completeVerification, failVerification };

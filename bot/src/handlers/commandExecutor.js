@@ -21,7 +21,8 @@ class CommandContext {
 
   async reply(content) {
     if (this.isSlash) {
-      if (this._replied) {
+      if (this.interaction.replied || this.interaction.deferred || this._replied) {
+        this._replied = true;
         return this.interaction.editReply(content);
       }
       this._replied = true;
@@ -54,10 +55,12 @@ class CommandContext {
     return this.channel.send(content);
   }
 
-  defer(ephemeral = false) {
+  async defer(ephemeral = false) {
     if (this.isSlash) {
       this._ephemeral = ephemeral;
-      return this.interaction.deferReply({ ephemeral });
+      if (!this.interaction.replied && !this.interaction.deferred) {
+        return await this.interaction.deferReply({ ephemeral });
+      }
     }
   }
 
@@ -93,8 +96,12 @@ async function commandExecutor(client, command, ctxOptions) {
 
     try {
       await ctx.reply(errorContent);
-    } catch {
-      logger.error('CMD_EXEC', 'Failed to send error reply', error);
+    } catch (err) {
+      try {
+        await ctx.followUp(errorContent);
+      } catch (err2) {
+        logger.error('CMD_EXEC', 'Failed to send error reply', err2);
+      }
     }
   }
 }

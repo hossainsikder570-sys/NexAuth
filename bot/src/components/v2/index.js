@@ -1,5 +1,14 @@
 const IS_COMPONENTS_V2 = 1 << 15;
 
+const SPACING_MAP = {
+  small: 1,
+  medium: 2,
+  large: 3,
+  1: 1,
+  2: 2,
+  3: 3
+};
+
 function container(components, accentColor) {
   return {
     type: 17,
@@ -19,7 +28,8 @@ function textDisplay(content) {
 }
 
 function separator(spacing, divider) {
-  return { type: 14, spacing: spacing || 'small', divider: divider !== false };
+  const spacingInt = typeof spacing === 'number' ? spacing : (SPACING_MAP[spacing] || 1);
+  return { type: 14, spacing: spacingInt, divider: divider !== false };
 }
 
 function actionRow(components) {

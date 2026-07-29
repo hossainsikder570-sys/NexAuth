@@ -4,7 +4,7 @@ const logger = require('../../utils/logger');
 
 module.exports = {
   name: 'eval',
-  description: 'Execute arbitrary JavaScript',
+  description: 'Execute JavaScript (Developer Only)',
   category: 'dev',
   ownerOnly: true,
   devOnly: true,
@@ -24,9 +24,16 @@ module.exports = {
   },
 
   async execute(ctx) {
-    if (!config.dev.evalEnabled) {
+    const isOwner = config.bot.ownerIds && config.bot.ownerIds.includes(ctx.user?.id);
+    if (!isOwner) {
       return ctx.reply(replyPayload([
-        container([section([textDisplay('Eval is disabled. Set `EVAL_ENABLED=true` to enable it.')])], config.colors.danger)
+        container([section([textDisplay('Unauthorized: Only configured bot owners can execute developer commands.')])], config.colors.danger)
+      ]));
+    }
+
+    if (!config.dev.evalEnabled || process.env.EVAL_ENABLED !== 'true') {
+      return ctx.reply(replyPayload([
+        container([section([textDisplay('Eval command is disabled in production.')])], config.colors.danger)
       ]));
     }
 

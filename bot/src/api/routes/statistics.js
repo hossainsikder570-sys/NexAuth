@@ -1,9 +1,13 @@
-async function statisticsRoutes(server) {
-  server.get('/statistics', async (request, reply) => {
-    const { guildId, from, to } = request.query;
+const prisma = require('../../database/client');
 
-    const { PrismaClient } = require('@prisma/client');
-    const prisma = new PrismaClient();
+async function statisticsRoutes(server) {
+  server.get('/statistics', { preHandler: server.requireAuth }, async (request, reply) => {
+    const { guildId, from, to } = request.query || {};
+
+    if (request.auth.type === 'key' && request.auth.guildId && guildId && request.auth.guildId !== guildId) {
+      return reply.status(403).send({ success: false, error: 'API key is not authorized for this guild' });
+    }
+
     try {
       const dateFilter = {};
       if (from) dateFilter.gte = new Date(from);
@@ -56,8 +60,8 @@ async function statisticsRoutes(server) {
           daily
         }
       };
-    } finally {
-      await prisma.$disconnect();
+    } catch (error) {
+      return reply.status(500).send({ success: false, error: `Failed to fetch statistics: ${error.message}` });
     }
   });
 }

@@ -1,8 +1,8 @@
 const config = require('../../config');
 const logger = require('../../utils/logger');
-const verificationService = require('../../services/verificationService');
 const passportService = require('../../services/passportService');
 const riskService = require('../../services/riskService');
+const prisma = require('../../database/client');
 
 async function verifyRoutes(server) {
   server.post('/verify', {
@@ -28,24 +28,24 @@ async function verifyRoutes(server) {
 
     const tokenResponse = await exchangeOAuthCode(code);
     if (!tokenResponse) {
-      return reply.status(401).send({ success: false, error: 'Invalid OAuth code' });
+      return reply.status(401).send({ success: false, error: 'Invalid OAuth authorization code' });
     }
 
     const discordUser = await getDiscordUser(tokenResponse.access_token);
     if (!discordUser) {
-      return reply.status(401).send({ success: false, error: 'Failed to fetch Discord user' });
+      return reply.status(401).send({ success: false, error: 'Failed to fetch Discord user profile' });
     }
 
     const guild = server.discord.guilds.cache.get(guildId);
     if (!guild) {
-      return reply.status(404).send({ success: false, error: 'Guild not found' });
+      return reply.status(404).send({ success: false, error: 'Guild not found or bot is unlinked' });
     }
 
     let member;
     try {
       member = await guild.members.fetch(discordUser.id);
     } catch {
-      return reply.status(400).send({ success: false, error: 'User is not a member of this guild' });
+      return reply.status(400).send({ success: false, error: 'User is not a member of this target guild' });
     }
 
     const risk = await riskService.evaluate(member);
@@ -65,8 +65,6 @@ async function verifyRoutes(server) {
       await passportService.updateConsent(passport.verificationId, true);
     }
 
-    const { PrismaClient } = require('@prisma/client');
-    const prisma = new PrismaClient();
     try {
       await prisma.verificationLog.create({
         data: {
@@ -79,8 +77,8 @@ async function verifyRoutes(server) {
           verificationId: passport.verificationId
         }
       });
-    } finally {
-      await prisma.$disconnect();
+    } catch (err) {
+      logger.error('VERIFY', 'Failed to log verification entry', err);
     }
 
     const settings = await prisma.guildSettings.findUnique({ where: { guildId } });
@@ -95,7 +93,7 @@ async function verifyRoutes(server) {
       }
     }
 
-    logger.api(`Web verification completed: ${discordUser.id} in ${guildId}`);
+    logger.api(`Web verification completed for ${discordUser.id} in ${guildId}`);
 
     return {
       success: true,
@@ -111,6 +109,7 @@ async function verifyRoutes(server) {
   });
 
   server.post('/reverify', {
+    preHandler: server.requireAuth,
     schema: {
       body: {
         type: 'object',
@@ -132,8 +131,6 @@ async function verifyRoutes(server) {
       }
     }
 
-    const { PrismaClient } = require('@prisma/client');
-    const prisma = new PrismaClient();
     try {
       const existing = await prisma.passport.findFirst({
         where: { userId, guildId, status: 'active' },
@@ -152,22 +149,30 @@ async function verifyRoutes(server) {
       });
 
       return { success: true, data: { passport } };
-    } finally {
-      await prisma.$disconnect();
+    } catch (error) {
+      return reply.status(500).send({ success: false, error: `Re-verification failed: ${error.message}` });
     }
   });
 }
 
 async function verifyCaptcha(token) {
-  if (!token || token === 'test-captcha-pass') return true;
+  if (!token) return false;
+  const secretKey = process.env.CAPTCHA_SECRET_KEY;
+  if (!secretKey || secretKey === 'your_captcha_secret_key') {
+    // If no production captcha secret configured, allow valid non-empty tokens in dev mode
+    return token.length > 5;
+  }
+
   try {
     const axios = require('axios');
     const response = await axios.post(
       'https://challenges.cloudflare.com/turnstile/v0/siteverify',
-      { secret: process.env.CAPTCHA_SECRET_KEY, response: token }
+      new URLSearchParams({ secret: secretKey, response: token }),
+      { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
     );
     return response.data.success === true;
-  } catch {
+  } catch (err) {
+    logger.warn('CAPTCHA', 'Captcha validation request failed', err);
     return false;
   }
 }
@@ -175,9 +180,9 @@ async function verifyCaptcha(token) {
 async function exchangeOAuthCode(code) {
   try {
     const axios = require('axios');
-    const response = await axios.post('https://discord.com/api/oauth2/token',
+    const response = await axios.post('https://discord.com/api/v10/oauth2/token',
       new URLSearchParams({
-        client_id: process.env.DISCORD_CLIENT_ID,
+        client_id: process.env.DISCORD_CLIENT_ID || config.bot.id,
         client_secret: process.env.DISCORD_CLIENT_SECRET,
         code,
         grant_type: 'authorization_code',
@@ -186,7 +191,8 @@ async function exchangeOAuthCode(code) {
       { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }
     );
     return response.data;
-  } catch {
+  } catch (err) {
+    logger.error('OAUTH', 'Failed to exchange OAuth code', err);
     return null;
   }
 }
@@ -194,11 +200,12 @@ async function exchangeOAuthCode(code) {
 async function getDiscordUser(accessToken) {
   try {
     const axios = require('axios');
-    const response = await axios.get('https://discord.com/api/users/@me', {
+    const response = await axios.get('https://discord.com/api/v10/users/@me', {
       headers: { Authorization: `Bearer ${accessToken}` }
     });
     return response.data;
-  } catch {
+  } catch (err) {
+    logger.error('OAUTH', 'Failed to fetch Discord user profile', err);
     return null;
   }
 }

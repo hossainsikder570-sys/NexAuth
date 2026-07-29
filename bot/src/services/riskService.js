@@ -24,12 +24,12 @@ async function evaluate(member) {
   }
 
   const username = member.user.username.toLowerCase();
-  if (/[a-z]{8,}\d{2,}$/.test(username)) {
+  if (/[a-z]{6,}\d{2,}$/i.test(username) || /^user[._-]?\d+$/i.test(username) || /\d{4,}$/.test(username)) {
     score += 10;
-    riskFactors.push('random_pattern_username');
+    riskFactors.push('suspicious_username_pattern');
   }
 
-  if (/^[a-zA-Z0-9]+$/.test(username) && username.length > 10) {
+  if (/^[a-zA-Z0-9]+$/.test(username) && username.length > 12) {
     score += 5;
     riskFactors.push('alphanumeric_long_username');
   }

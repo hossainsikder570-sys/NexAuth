@@ -1,6 +1,7 @@
 'use client';
 
-import { Shield, RefreshCw } from 'lucide-react';
+import { Shield, RefreshCw, AlertTriangle, ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
 
 export default function ErrorPage({ error, reset }: { error: Error; reset: () => void }) {
   return (
@@ -9,62 +10,68 @@ export default function ErrorPage({ error, reset }: { error: Error; reset: () =>
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      padding: 20,
-      background: '#05070a'
+      padding: 24,
+      background: '#0A0E0B'
     }}>
-      <div style={{
-        maxWidth: 420,
+      <div className="neo-card" style={{
+        maxWidth: 520,
         width: '100%',
-        padding: '48px 36px',
+        padding: '52px 40px',
         textAlign: 'center',
-        background: 'rgba(255, 255, 255, 0.03)',
-        backdropFilter: 'blur(24px)',
-        WebkitBackdropFilter: 'blur(24px)',
-        border: '1px solid rgba(255, 255, 255, 0.08)',
-        borderRadius: 16,
-        boxShadow: '0 8px 32px rgba(0, 0, 0, 0.4)'
+        background: '#121F16',
+        borderColor: '#FF4D4D',
+        boxShadow: '6px 6px 0px #000000'
       }}>
-        <div style={{ marginBottom: 20 }}>
-          <Shield size={48} style={{ color: '#ff1744' }} />
+        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 20 }}>
+          <div style={{
+            width: 64, height: 64, borderRadius: '50%',
+            background: '#FF4D4D', border: '2px solid #0A0E0B',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            boxShadow: '3px 3px 0px #000000'
+          }}>
+            <AlertTriangle size={32} style={{ color: '#FFFFFF' }} />
+          </div>
         </div>
 
-        <h2 style={{
-          fontSize: 22,
-          fontWeight: 600,
-          margin: '0 0 8px',
-          color: '#ff1744'
+        <div className="neo-badge" style={{ background: '#FF4D4D', color: '#FFFFFF', marginBottom: 16 }}>
+          500 &middot; SYSTEM DISRUPTION
+        </div>
+
+        <h2 className="serif-heading" style={{
+          fontSize: 32,
+          fontWeight: 800,
+          margin: '0 0 12px',
+          color: '#F4F8F5'
         }}>
-          Something went wrong
+          System Disruption Detected
         </h2>
 
         <p style={{
-          color: 'rgba(255, 255, 255, 0.4)',
-          fontSize: 14,
-          margin: '0 0 32px',
+          color: '#94A89A',
+          fontSize: 15,
+          margin: '0 0 28px',
           lineHeight: 1.6
         }}>
-          {error?.message || 'An unexpected error occurred. Please try again.'}
+          {error?.message || 'An unexpected API communication error occurred. Please verify backend API connectivity.'}
         </p>
 
-        <button
-          onClick={reset}
-          style={{
-            background: '#00c853',
-            color: '#000',
-            fontWeight: 600,
-            padding: '10px 24px',
-            borderRadius: 8,
-            border: 'none',
-            cursor: 'pointer',
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 8,
-            fontSize: 14
-          }}
-        >
-          <RefreshCw size={16} />
-          Try Again
-        </button>
+        <div style={{ display: 'flex', gap: 14, justifyContent: 'center', flexWrap: 'wrap' }}>
+          <button
+            onClick={reset}
+            className="neo-btn-lime"
+            style={{ padding: '12px 24px', fontSize: 14 }}
+          >
+            <RefreshCw size={16} />
+            Retry Request
+          </button>
+
+          <Link href="/" style={{ textDecoration: 'none' }}>
+            <button className="neo-btn-ghost" style={{ padding: '12px 24px', fontSize: 14 }}>
+              <ArrowLeft size={16} />
+              Return Home
+            </button>
+          </Link>
+        </div>
       </div>
     </div>
   );

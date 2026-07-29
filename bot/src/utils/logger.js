@@ -13,7 +13,7 @@ const levels = {
 
 const reset = '\x1b[0m';
 
-const isDev = process.env.NODE_ENV !== 'production';
+const isDev = process.env.NODE_ENV === 'development';
 
 function timestamp() {
   return new Date().toISOString();

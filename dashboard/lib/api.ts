@@ -23,17 +23,30 @@ async function request<T>(path: string, options: ApiOptions = {}): Promise<T> {
     body: options.body ? JSON.stringify(options.body) : undefined
   });
 
-  const data = await response.json();
+  const contentType = response.headers.get('content-type') || '';
+  let data: any = {};
 
-  if (!response.ok) {
-    throw new Error(data.error || `API request failed: ${response.status}`);
+  if (contentType.includes('application/json')) {
+    try {
+      data = await response.json();
+    } catch {
+      data = { error: 'Failed to parse JSON response' };
+    }
+  } else {
+    const text = await response.text();
+    data = { error: text || `HTTP ${response.status} ${response.statusText}` };
   }
 
-  return data;
+  if (!response.ok) {
+    throw new Error(data.error || data.message || `API request failed with status ${response.status}`);
+  }
+
+  return data as T;
 }
 
 export const api = {
   getGuild: (id: string) => request<{ success: boolean; data: unknown }>(`/guild/${id}`),
+  updateGuildSettings: (id: string, settings: unknown) => request<{ success: boolean; data: unknown }>(`/guild/${id}/settings`, { method: 'PUT', body: settings }),
   getUser: (id: string) => request<{ success: boolean; data: unknown }>(`/user/${id}`),
   getPassport: (id: string) => request<{ success: boolean; data: unknown }>(`/passport/${id}`),
   getStatistics: (guildId?: string) => {
@@ -45,7 +58,7 @@ export const api = {
     if (params.guildId) searchParams.set('guildId', params.guildId);
     if (params.type) searchParams.set('type', params.type);
     if (params.userId) searchParams.set('userId', params.userId);
-    if (params.limit) searchParams.set('limit', params.limit.toString());
+    if (params.limit) searchParams.set('limit', Math.min(params.limit, 100).toString());
     if (params.offset) searchParams.set('offset', params.offset.toString());
     return request<{ success: boolean; data: unknown }>(`/logs?${searchParams}`);
   },

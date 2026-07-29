@@ -1,9 +1,9 @@
+const prisma = require('../../database/client');
+
 async function userRoutes(server) {
-  server.get('/user/:id', async (request, reply) => {
+  server.get('/user/:id', { preHandler: server.requireAuth }, async (request, reply) => {
     const { id } = request.params;
 
-    const { PrismaClient } = require('@prisma/client');
-    const prisma = new PrismaClient();
     try {
       const passports = await prisma.passport.findMany({
         where: { userId: id },
@@ -26,8 +26,8 @@ async function userRoutes(server) {
           recentLogs: logs
         }
       };
-    } finally {
-      await prisma.$disconnect();
+    } catch (error) {
+      return reply.status(500).send({ success: false, error: `Failed to fetch user data: ${error.message}` });
     }
   });
 }

@@ -1,8 +1,7 @@
 const logger = require('./logger');
+const prisma = require('../database/client');
 
 async function log(action, details) {
-  const { PrismaClient } = require('@prisma/client');
-  const prisma = new PrismaClient();
   try {
     await prisma.auditLog.create({
       data: {
@@ -18,8 +17,6 @@ async function log(action, details) {
     logger.database(`Audit: ${action}`, { guildId: details.guildId, userId: details.userId });
   } catch (error) {
     logger.error('AUDIT', `Failed to log audit entry: ${action}`, error);
-  } finally {
-    await prisma.$disconnect();
   }
 }
 
