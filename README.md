@@ -30,10 +30,13 @@
   <p>
     <a href="#features">Features</a> •
     <a href="#discord-community--live-widget">Discord Widget</a> •
+    <a href="#verification-workflow">Workflow Diagram</a> •
+    <a href="#security--threat-mitigation">Security Engine</a> •
+    <a href="#bot-slash-commands">Slash Commands</a> •
     <a href="#architecture">Architecture</a> •
     <a href="#tech-stack">Tech Stack</a> •
-    <a href="#getting-started">Getting Started</a> •
-    <a href="#community--support">Community</a>
+    <a href="#rest-api-endpoints">REST API</a> •
+    <a href="#getting-started">Getting Started</a>
   </p>
 
   ---
@@ -89,6 +92,66 @@ Join our official Discord community for support, updates, and live demonstration
 
 ---
 
+## Verification Workflow
+
+The sequence diagram below illustrates how NexAuth verifies joining Discord users and dispatches audit events:
+
+```mermaid
+sequenceDiagram
+  autonumber
+  actor User as User / Member
+  participant Discord as Discord Gateway
+  participant Bot as NexAuth Bot Service
+  participant API as Fastify REST API
+  participant DB as Prisma (PostgreSQL)
+  participant Webhook as Audit Logging Channel
+
+  User->>Discord: Click [Verify] Button / Slash Command
+  Discord->>Bot: Dispatch Interaction Event
+  Bot->>User: Ephemeral Response (Captcha Challenge / OAuth Link)
+  User->>API: Submit Verification Response
+  API->>DB: Query User Passport & Evaluate Risk Score
+  alt Risk Score Low (< 50)
+      DB-->>API: User Record Approved
+      API->>Bot: Grant Verified Role Signal
+      Bot->>Discord: Add Server Role to User
+      Bot->>Webhook: Post Success Audit Log Event
+      Bot-->>User: Verification Successful Message
+  else Risk Score High (>= 50)
+      DB-->>API: User Flagged as High Risk
+      API->>Bot: Trigger Secondary Captcha Challenge
+      Bot-->>User: Display Captcha Verification Modal
+  end
+```
+
+---
+
+## Security & Threat Mitigation
+
+NexAuth incorporates real-time identity analysis to protect servers against raids, botting, and alt accounts:
+
+| Security Vector | Mechanism | Action Taken |
+| :--- | :--- | :--- |
+| **Alt Account Detection** | Account age evaluation, default avatar flags, mutual guild analysis | Assigns elevated Risk Score (0-100) & requires secondary Captcha. |
+| **Raid Wave Mitigation** | Rate-limited interaction handlers & gateway request queueing | Temporarily locks gate & throttles role assignments during join spikes. |
+| **Proxy / VPN Enforcement** | OAuth2 state verification & IP fingerprinting | Rejects unverified IP ranges and flags suspicious OAuth tokens. |
+| **Tamper Prevention** | HMAC signed API payloads & Fastify API secret authorization | Blocks unauthorized REST API calls originating outside dashboard domain. |
+
+---
+
+## Bot Slash Commands
+
+Administrators can configure and operate NexAuth directly from Discord using integrated slash commands:
+
+| Command | Description | Required Permission | Usage Example |
+| :--- | :--- | :--- | :--- |
+| `/verify-setup` | Deploy interactive verification button panel in target channel | `Administrator` | `/verify-setup channel:#rules role:@Verified` |
+| `/passport check` | Query user global verification history and calculated risk score | `Manage Guild` | `/passport check user:@username` |
+| `/emoji sync` | Trigger automated synchronization of server emojis | `Manage Emojis` | `/emoji sync force:true` |
+| `/config webhooks` | Set up audit log webhook URL and event filters | `Administrator` | `/config webhooks url:https://discord.com/api/webhooks/...` |
+
+---
+
 ## Architecture
 
 NexAuth is structured as a high-performance monorepo splitting background processing and interactive web management:
@@ -141,6 +204,20 @@ NexAuth is structured as a high-performance monorepo splitting background proces
 | **Dashboard** | ![Next.js](https://img.shields.io/badge/Next.js-v14-000000?style=flat-square&logo=nextdotjs&logoColor=white) ![React](https://img.shields.io/badge/React-v18-61DAFB?style=flat-square&logo=react&logoColor=black) | React framework with server-side rendering & App Router |
 | **Styling** | ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v3-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white) | Utility-first CSS styling system |
 | **Data Viz** | ![Recharts](https://img.shields.io/badge/Recharts-v2-22B5BF?style=flat-square&logo=chartdotjs&logoColor=white) | Interactive charts for real-time analytics |
+
+---
+
+## REST API Endpoints
+
+The bot service includes an embedded **Fastify REST server** with auto-generated Swagger UI (`/documentation`):
+
+| Method | Endpoint | Description | Auth Required |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/health` | Server health check & uptime status | No |
+| `GET` | `/documentation` | Interactive Swagger UI API documentation | No |
+| `GET` | `/api/guilds/:id/stats` | Fetch real-time guild verification statistics | Yes (`API_SECRET`) |
+| `POST` | `/api/verify` | Submit user verification payload from web dashboard | Yes (`API_SECRET`) |
+| `GET` | `/api/passport/:userId` | Query user cross-server passport & risk score | Yes (`API_SECRET`) |
 
 ---
 
@@ -222,6 +299,56 @@ Visit the dashboard at `http://localhost:3000` and Swagger API docs at `http://l
 
 ---
 
+## One-Click Deployment & Docker
+
+### Deployment Options
+
+- **Next.js Dashboard**: Deploy instantly to [Vercel](https://vercel.com).
+- **Fastify API & Discord Bot**: Deploy to [Railway](https://railway.app) or [Render](https://render.com).
+
+### Docker Container Setup
+
+To run both services using Docker Compose, create a `docker-compose.yml` in the root folder:
+
+```yaml
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: nexauth
+      POSTGRES_PASSWORD: nexauth_password
+      POSTGRES_DB: nexauth
+    ports:
+      - "5432:5432"
+
+  bot:
+    build: ./bot
+    environment:
+      - PORT=3001
+      - DATABASE_URL=postgresql://nexauth:nexauth_password@postgres:5432/nexauth?schema=public
+    ports:
+      - "3001:3001"
+    depends_on:
+      - postgres
+
+  dashboard:
+    build: ./dashboard
+    ports:
+      - "3000:3000"
+    environment:
+      - NEXT_PUBLIC_BOT_API_URL=http://bot:3001
+```
+
+Run with:
+
+```bash
+docker-compose up -d --build
+```
+
+---
+
 ## Community & Support
 
 <div align="center">
@@ -237,5 +364,6 @@ Need help or want to report a bug? Join our official Discord Server:
 <div align="center">
   <sub>Built for Discord Communities. Released under the MIT License.</sub>
 </div>
+
 
 
