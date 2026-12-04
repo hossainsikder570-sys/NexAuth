@@ -17,7 +17,7 @@ async function authPlugin(server) {
       const token = authHeader.slice(7).trim();
 
       // Check if token matches internal API secret or bot token
-      if (token === config.bot.token || token === process.env.API_SECRET_KEY || token === 'internal_dashboard_secret') {
+      if (token && (token === config.bot.token || token === process.env.API_SECRET_KEY)) {
         request.auth = { type: 'admin', guildId: null, scopes: ['*'] };
         return;
       }
